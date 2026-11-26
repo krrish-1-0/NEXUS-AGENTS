@@ -1,0 +1,10 @@
+# Auto-generated .gitignore
+node_modules/
+__pycache__/
+*.pyc
+.env
+*.log
+.vscode/
+.idea/
+dist/
+build/

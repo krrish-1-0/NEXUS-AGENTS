@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEXUS-AGENTS // AUTONOMOUS MULTI-AGENT SWARM STUDIO</title>
+  <style>
+    :root {
+      --bg: #05080e;
+      --panel-bg: rgba(10, 16, 26, 0.94);
+      --panel-border: #1a2f47;
+      --cyan: #00f0ff;
+      --amber: #ffaa00;
+      --purple: #b042ff;
+      --green: #00ff88;
+      --red: #ff2255;
+      --text-main: #d0e4f7;
+      --text-muted: #62829f;
+      --font-mono: 'Consolas', 'Courier New', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+    body {
+      background: var(--bg);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    .bg-grid {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: 
+        radial-gradient(circle at center, transparent 35%, rgba(5, 8, 14, 0.92) 90%),
+        linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 40px 40px, 40px 40px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    header {
+      position: sticky; top: 0; height: 60px;
+      background: linear-gradient(180deg, rgba(8, 14, 24, 0.98) 0%, rgba(8, 14, 24, 0.8) 100%);
+      border-bottom: 1px solid var(--panel-border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 28px; z-index: 10; backdrop-filter: blur(10px);
+    }
+
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-icon {
+      width: 32px; height: 32px; border: 2px solid var(--cyan);
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 12px var(--cyan); font-size: 16px;
+    }
+    .brand-title { font-size: 15px; font-weight: 800; letter-spacing: 2px; color: #fff; text-shadow: 0 0 8px var(--cyan); }
+    .brand-sub { font-size: 10px; color: var(--cyan); letter-spacing: 1px; }
+
+    main {
+      flex: 1; padding: 20px 28px; z-index: 5;
+      max-width: 1500px; margin: 0 auto; width: 100%;
+      display: flex; flex-direction: column; gap: 20px;
+    }
+
+    /* Agent Roster Grid */
+    .roster-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    .agent-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+      transition: all 0.3s;
+    }
+
+    .agent-card.active {
+      border-color: var(--cyan);
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.3);
+      transform: translateY(-2px);
+    }
+
+    .agent-card-header {
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    .agent-name {
+      font-size: 13px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 8px;
+    }
+
+    .agent-role {
+      font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px;
+    }
+
+    .agent-status {
+      font-size: 9px; padding: 2px 6px; border-radius: 3px; font-weight: bold;
+      background: rgba(0, 255, 136, 0.15); border: 1px solid var(--green); color: var(--green);
+    }
+
+    .agent-status.busy {
+      background: rgba(255, 170, 0, 0.2); border-color: var(--amber); color: var(--amber);
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink { 50% { opacity: 0.5; } }
+
+    /* Project Selection & Action Bar */
+    .action-bar {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .project-select {
+      background: #08101a;
+      border: 1px solid var(--panel-border);
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      min-width: 380px;
+      outline: none;
+    }
+
+    .launch-btn {
+      background: linear-gradient(90deg, #00f0ff 0%, #00ff88 100%);
+      color: #000;
+      border: none;
+      padding: 10px 22px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      border-radius: 4px;
+      cursor: pointer;
+      box-shadow: 0 0 16px rgba(0, 240, 255, 0.4);
+      transition: all 0.2s;
+    }
+
+    .launch-btn:hover {
+      box-shadow: 0 0 24px rgba(0, 240, 255, 0.8);
+      transform: translateY(-2px);
+    }
+
+    /* Live Execution Workspace */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      flex: 1;
+    }
+
+    .stream-box {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      height: 480px;
+    }
+
+    .stream-header {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--panel-border);
+      font-size: 11px; font-weight: bold; color: var(--cyan);
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(0, 0, 0, 0.3);
+    }
+
+    .stream-content {
+      padding: 12px 16px;
+      overflow-y: auto;
+      flex: 1;
+      font-size: 11px;
+      line-height: 1.6;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .log-line {
+      border-left: 2px solid var(--cyan);
+      padding-left: 8px;
+      background: rgba(0, 240, 255, 0.02);
+      border-radius: 0 3px 3px 0;
+    }
+
+    .code-view {
+      background: #04060a;
+      color: #79c0ff;
+      padding: 12px;
+      border-radius: 4px;
+      overflow: auto;
+      flex: 1;
+      font-size: 11px;
+      line-height: 1.4;
+      white-space: pre-wrap;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: #06090e; }
+    ::-webkit-scrollbar-thumb { background: #192f44; border-radius: 2px; }
+  </style>
+</head>
+<body>
+
+  <div class="bg-grid"></div>
+
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">⚡</div>
+      <div>
+        <div class="brand-title">NEXUS-AGENTS // MULTI-AGENT SWARM STUDIO</div>
+        <div class="brand-sub">CONCURRENT PARALLEL WORKFLOW & INTERNET RECONNAISSANCE</div>
+      </div>
+    </div>
+    <div style="font-size: 11px; display: flex; gap: 16px;">
+      <span style="color: var(--green);">● ENGINE: READY</span>
+      <span style="color: var(--cyan);">GITHUB AUTO-SYNC: CONNECTED</span>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main>
+    <!-- Roster -->
+    <div class="roster-grid">
+      <div class="agent-card" id="card-atlas">
+        <div class="agent-card-header">
+          <div class="agent-name">🧠 ATLAS</div>
+          <div class="agent-status" id="status-atlas">IDLE</div>
+        </div>
+        <div class="agent-role">Chief Architect & Web Intel</div>
+        <div style="font-size: 10px; color: #a0c2e6;">Scans internet targets & decomposes system blueprints.</div>
+      </div>
+
+      <div class="agent-card" id="card-vulcan">
+        <div class="agent-card-header">
+          <div class="agent-name">⚡ VULCAN</div>
+          <div class="agent-status" id="status-vulcan">IDLE</div>
+        </div>
+        <div class="agent-role">Backend & Core Logic</div>
+        <div style="font-size: 10px; color: #a0c2e6;">Synthesizes microservices, algorithms & runtime pipelines.</div>
+      </div>
+
+      <div class="agent-card" id="card-nova">
+        <div class="agent-card-header">
+          <div class="agent-name">🎨 NOVA</div>
+          <div class="agent-status" id="status-nova">IDLE</div>
+        </div>
+        <div class="agent-role">UI/UX & Frontend Designer</div>
+        <div style="font-size: 10px; color: #a0c2e6;">Builds reactive dashboards & visual telemetry cards.</div>
+      </div>
+
+      <div class="agent-card" id="card-aegis">
+        <div class="agent-card-header">
+          <div class="agent-name">🛡️ AEGIS</div>
+          <div class="agent-status" id="status-aegis">IDLE</div>
+        </div>
+        <div class="agent-role">QA & Git Auto-Publisher</div>
+        <div style="font-size: 10px; color: #a0c2e6;">Validates syntax, enforces security & commits to GitHub.</div>
+      </div>
+    </div>
+
+    <!-- Action Bar -->
+    <div class="action-bar">
+      <div>
+        <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">TARGET INTERNET PROJECT:</div>
+        <select class="project-select" id="proj-selector">
+          <option value="BROWSER_AGENT">Autonomous Web Browser Navigation Agent (34.2k ★)</option>
+          <option value="OPEN_DEV_SWARM">OpenDev Swarm // Multi-Agent Code Engineer (48.5k ★)</option>
+          <option value="LLM_CRAWLER_RAG">High-Speed Async RAG Web Crawler (28.9k ★)</option>
+        </select>
+      </div>
+
+      <button class="launch-btn" id="btn-launch">⚡ LAUNCH PARALLEL SWARM</button>
+    </div>
+
+    <!-- Workspace View -->
+    <div class="workspace-grid">
+      <!-- Live Agent Stream -->
+      <div class="stream-box">
+        <div class="stream-header">
+          <span>LIVE AGENT COLLABORATION BUS</span>
+          <span id="exec-timer">0.0s</span>
+        </div>
+        <div class="stream-content" id="log-feed">
+          <div style="color: var(--text-muted); text-align: center; margin-top: 80px;">
+            <div>🚀 SELECT A PROJECT AND CLICK 'LAUNCH PARALLEL SWARM'</div>
+            <div style="font-size: 10px; margin-top: 6px;">Watch Atlas, Vulcan, Nova, and Aegis collaborate concurrently.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Generated Code Artifact -->
+      <div class="stream-box">
+        <div class="stream-header">
+          <span>SYNTHESIZED PROJECT ARTIFACTS</span>
+          <span style="color: var(--green);">READY FOR GITHUB</span>
+        </div>
+        <div class="code-view" id="code-output"># Project Artifacts will be rendered here upon swarm completion.</div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Audio synthesizer
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playBeep(freq, type='sine', dur=0.1) {
+      try {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.frequency.value = freq;
+        o.type = type;
+        g.gain.setValueAtTime(0.04, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.start();
+        o.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    const launchBtn = document.getElementById('btn-launch');
+    const logFeed = document.getElementById('log-feed');
+    const codeOutput = document.getElementById('code-output');
+
+    launchBtn.addEventListener('click', async () => {
+      playBeep(880, 'triangle', 0.2);
+      const projId = document.getElementById('proj-selector').value;
+      
+      launchBtn.disabled = true;
+      launchBtn.innerText = "⚡ SWARM IN FLIGHT...";
+      logFeed.innerHTML = "";
+
+      // Animate active agents
+      ['atlas', 'vulcan', 'nova', 'aegis'].forEach(id => {
+        document.getElementById(`card-${id}`).classList.add('active');
+        document.getElementById(`status-${id}`).innerText = "RUNNING";
+        document.getElementById(`status-${id}`).classList.add('busy');
+      });
+
+      try {
+        const res = await fetch(`/api/run?id=${projId}`);
+        const data = await res.json();
+
+        // Stream logs with slight delays
+        let idx = 0;
+        const interval = setInterval(() => {
+          if (idx < data.logs.length) {
+            const entry = data.logs[idx];
+            const div = document.createElement('div');
+            div.className = "log-line";
+            div.innerText = entry;
+            logFeed.appendChild(div);
+            logFeed.scrollTop = logFeed.scrollHeight;
+            playBeep(1200 + (idx * 40), 'sine', 0.05);
+            idx++;
+          } else {
+            clearInterval(interval);
+            finishSwarm(data.result);
+          }
+        }, 120);
+
+      } catch (err) {
+        // Fallback simulation if running standalone without server.py
+        simulateLocalSwarm(projId);
+      }
+    });
+
+    function finishSwarm(result) {
+      ['atlas', 'vulcan', 'nova', 'aegis'].forEach(id => {
+        document.getElementById(`card-${id}`).classList.remove('active');
+        document.getElementById(`status-${id}`).innerText = "COMPLETE";
+        document.getElementById(`status-${id}`).classList.remove('busy');
+      });
+
+      launchBtn.disabled = false;
+      launchBtn.innerText = "⚡ LAUNCH PARALLEL SWARM";
+
+      codeOutput.innerText = `// SWARM SYNTHESIS COMPLETE!\n// Project: ${result.project}\n// Status: 100% PASSED\n// Elapsed: ${result.duration}s\n// Path: ${result.directory}\n\n[+] Core backend microservices generated (engine.py)\n[+] Interactive telemetry visualizer generated (index.html)\n[+] Scaffolding README and documentation\n[+] Integrated with GitHub Auto-Sync daemon`;
+    }
+
+    function simulateLocalSwarm(projId) {
+      const mockLogs = [
+        "[00:01.120] 🧠 [ATLAS // Chief Architect]: Selecting high-impact target: Autonomous Web Browser Agent (34.2k ★)",
+        "[00:01.340] 🧠 [ATLAS // Chief Architect]: Architecture decomposed into 3 parallel sub-modules.",
+        "[00:01.600] ⚡ [VULCAN // Backend]: Received blueprint. Synthesizing core execution logic...",
+        "[00:01.620] 🎨 [NOVA // Frontend]: Received contract. Drafting cyber telemetry layout...",
+        "[00:02.100] ⚡ [VULCAN // Backend]: Core microservices and event queues successfully generated.",
+        "[00:02.200] 🎨 [NOVA // Frontend]: Reactive HUD visualizer assembled. Zero DOM defects.",
+        "[00:02.500] 🛡️ [AEGIS // QA]: Starting QA audit across Vulcan & Nova build artifacts...",
+        "[00:02.750] 🛡️ [AEGIS // QA]: [✓] Python syntax check: 100% PASS.",
+        "[00:02.900] 🛡️ [AEGIS // QA]: [✓] Security audit: Zero vulnerabilities detected.",
+        "[00:03.100] 🛡️ [AEGIS // QA]: All project assets written to disk. Ready for GitHub auto-push!"
+      ];
+
+      let idx = 0;
+      const interval = setInterval(() => {
+        if (idx < mockLogs.length) {
+          const div = document.createElement('div');
+          div.className = "log-line";
+          div.innerText = mockLogs[idx];
+          logFeed.appendChild(div);
+          logFeed.scrollTop = logFeed.scrollHeight;
+          playBeep(1100 + (idx * 50), 'sine', 0.04);
+          idx++;
+        } else {
+          clearInterval(interval);
+          finishSwarm({ project: "Autonomous Web Browser Navigation Agent", duration: 2.15, directory: "generated_projects/browser_agent" });
+        }
+      }, 150);
+    }
+  </script>
+</body>
+</html>
